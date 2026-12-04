@@ -403,6 +403,10 @@ ipcMain.handle('game:play', async (_e, second) => {
   try { await packs.applySet(cfg.gameDir, applyManifest, want, cfg.clearCacheOnSwitch, phase, abort.signal); }
   catch (e) { await gmJob; await gm.cleanup(cfg.gameDir, L.log).catch(() => {}); throw e; }
   finally { const was = abort && abort.signal.aborted; abort = null; if (was) { await gmJob; await gm.cleanup(cfg.gameDir, L.log).catch(() => {}); throw new Error('Start abgebrochen.'); } }
+  // Auf unserem Realm den WDB-Cache leeren: sonst zeigt der Client geänderte NPCs, Gegenstände und Tooltips erst nach Handarbeit
+  if (realm.key === 'home' && cfg.clearWdbOnStart !== false) {
+    try { await fs.promises.rm(path.join(cfg.gameDir, 'Cache', 'WDB'), { recursive: true, force: true, maxRetries: 3, retryDelay: 200 }); } catch (e) { L.log('warn', 'WDB-Cache', e.message); }
+  }
   phase('Starte WoW … (Packs umgestellt in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
   await gmJob;
   writeRealmlist(cfg.gameDir, realm.realmlist);

@@ -163,6 +163,23 @@ async function download(url, dest, onProgress, signal) {
   if (b.toString() !== 'PK') throw new Error('Die heruntergeladene Datei ist kein Zip (Link veraltet?).');
 }
 
+// Versionskennung einer Datei auf dem Server (ETag bzw. Groesse + Aenderungsdatum), nur Kopfzeilen, kein Download
+async function remoteTag(url, signal) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 5000);
+  const stop = () => ctl.abort();
+  if (signal) signal.addEventListener('abort', stop, { once: true });
+  try {
+    const res = await fetch(url, { method: 'HEAD', redirect: 'follow', signal: ctl.signal, headers: { 'Cache-Control': 'no-cache' } });
+    if (!res.ok) return null;
+    const h = res.headers;
+    return h.get('etag') || ((h.get('content-length') || '') + '|' + (h.get('last-modified') || '')) || null;
+  } finally { clearTimeout(t); if (signal) signal.removeEventListener('abort', stop); }
+}
+const tagFile = (zip) => zip + '.tag';
+function readTag(zip) { try { return fs.readFileSync(tagFile(zip), 'utf8') || null; } catch { return null; } }
+function writeTag(zip, tag) { try { if (tag) fs.writeFileSync(tagFile(zip), tag); else fs.rmSync(tagFile(zip), { force: true }); } catch {} }
+
 function unzip(zip, dest) {
   return new Promise((resolve, reject) => {
     const cb = (err, _o, se) => (err ? reject(new Error('Entpacken fehlgeschlagen: ' + (se || err.message).toString().trim().slice(0, 200))) : resolve());
@@ -201,12 +218,28 @@ async function install(gameDir, entry, onPhase, signal) {
     const zip = path.join(tmp, 'addon.zip'), out = path.join(tmp, 'x');
     onPhase({ phase: 'download', done: 0, total: 0 });
     let cached = false;
-    if (entry.cacheZip) {                                                   // Zip-Cache: 3 Tage gueltig, spart den Download
-      try { const stt = fs.statSync(entry.cacheZip); if (Date.now() - stt.mtimeMs < 3 * 864e5 && stt.size > 1000) { fs.copyFileSync(entry.cacheZip, zip); cached = true; } } catch {}
+    const haveCache = () => { try { return fs.statSync(entry.cacheZip).size > 1000; } catch { return false; } };
+    if (entry.cacheZip && haveCache()) {
+      if (entry.versionCheck) {                                             // Versions-Check: nur laden, wenn sich die Datei auf dem Server geaendert hat
+        const tag = await remoteTag(entry.url, signal).catch(() => null);
+        if (tag && tag === readTag(entry.cacheZip)) { fs.copyFileSync(entry.cacheZip, zip); cached = true; }
+      } else {                                                              // Zip-Cache: 3 Tage gueltig, spart den Download
+        try { const stt = fs.statSync(entry.cacheZip); if (Date.now() - stt.mtimeMs < 3 * 864e5) { fs.copyFileSync(entry.cacheZip, zip); cached = true; } } catch {}
+      }
     }
     if (!cached) {
-      await download(entry.url, zip, (d, t) => onPhase({ phase: 'download', done: d, total: t }), signal);
-      if (entry.cacheZip) { try { fs.copyFileSync(zip, entry.cacheZip); } catch {} }
+      try {
+        await download(entry.url, zip, (d, t) => onPhase({ phase: 'download', done: d, total: t }), signal);
+        if (entry.cacheZip) {
+          try { fs.copyFileSync(zip, entry.cacheZip); } catch {}
+          if (entry.versionCheck) { const tag = await remoteTag(entry.url, signal).catch(() => null); writeTag(entry.cacheZip, tag); }
+        }
+      } catch (e) {
+        if (signal && signal.aborted) throw e;
+        if (!entry.cacheZip || !haveCache()) throw e;                        // Rueckfall: letzte funktionierende Kopie nehmen
+        fs.copyFileSync(entry.cacheZip, zip);
+        onPhase({ phase: 'fallback', error: e.message });
+      }
     }
     onPhase({ phase: 'extract' });
     await fsp.mkdir(out);

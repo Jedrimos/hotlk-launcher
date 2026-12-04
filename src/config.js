@@ -9,6 +9,7 @@ const DEFAULTS = {
   activePack: 'none',
   welcomeSeen: false,
   clearCacheOnSwitch: false,
+  clearWdbOnStart: true,
   manifestUrl: 'https://wow.jedrimos.dedyn.io/launcher/manifest.json',
   newsUrl: 'https://wow.jedrimos.dedyn.io/launcher/api/news.php',
   statusUrl: 'https://wow.jedrimos.dedyn.io/launcher/api/status.php',

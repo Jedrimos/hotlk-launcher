@@ -590,6 +590,7 @@ const FAQ = [
   ['Wo liegt die Log-Datei?', 'Unter Hilfe auf "Log-Datei zeigen" klicken. Sie wird automatisch gepflegt und bleibt unter 2 MB.']
 ];
 const CHANGES = [
+  ['0.7.5', ['Das HotLK-Addon wird nur noch geladen, wenn es eine neue Version gibt', 'Ist der Server beim Start nicht erreichbar, nimmt der Launcher die letzte funktionierende Version von HotLK, MultiBot und PlayerbotManager', 'Auf unserem Realm wird der WDB-Cache vor dem Start geleert, damit neue NPCs, Gegenstände und Tooltips sofort richtig angezeigt werden']],
   ['0.6.9', ['Zweiter Client: Ist WoW schon offen, startet der Knopf jetzt einen zweiten Client (z. B. für einen zweiten Account)', 'Beim zweiten Client meldest du dich selbst an']],
   ['0.6.7', ['Das Was-ist-neu-Fenster lässt sich wieder schließen: scrollbar, Esc oder Klick daneben']],
   ['0.6.6', ['Kalender zeigt jetzt Wochenend-Bonus und Wichtel-Adventskalender', 'Der heutige Tag im Kalender sieht wieder normal aus', 'Neuer Knopf unter Hilfe: Fehler direkt auf GitHub melden']],
